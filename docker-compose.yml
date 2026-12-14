@@ -10,7 +10,7 @@
 
 services:
   create-control-db:
-    image: fabreguesm/omnicanalidad-backend:1.0.7
+    image: fabreguesm/omnicanalidad-backend-staging:1.0.7
     command:
       - sh
       - -c
