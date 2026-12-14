@@ -1,0 +1,45 @@
+# One-off job (Portainer stack `crm-control-job`): creates the control database flxcrm_control on crm-db-tenant.
+# Runbook: docs/runbooks/control-database.md §2. Deploy it once, read the result from the container console, remove it.
+#
+# - DB_ADMIN_URL comes from the Swarm secret crm_db_admin_url (mysql://root:<pass>@crm-db-tenant_mysql-tenant:3306),
+#   never from the stack's environment.
+# - The output file is written to /tmp inside the container (the image runs as `nodejs`); the container then sleeps
+#   one hour so its value can be read from Portainer's console and copied into the secret crm_control_database_url.
+#   Nothing secret is printed to the log.
+# - Stack variables: CRM_APP_VERSION (backend image tag), NODE (e.g. `node.hostname == worker3`).
+
+services:
+  create-control-db:
+    image: fabreguesm/omnicanalidad-backend:1.0.7
+    command:
+      - sh
+      - -c
+      - |
+        export DB_ADMIN_URL="$$(cat /run/secrets/crm_db_admin_url)"
+        node dist/scripts/createControlDatabase.js --out /tmp/control.env
+        echo "[control-job] exit code $$?; read /tmp/control.env from the console, then remove this stack"
+        sleep 3600
+    environment:
+      LIQUIBASE_JDBC_PARAMS: allowPublicKeyRetrieval=true
+    secrets:
+      - crm_db_admin_url
+    networks:
+      - traefik
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - ${NODE}
+      restart_policy:
+        condition: none
+      labels:
+        traefik.enable: "false"
+
+networks:
+  traefik:
+    name: traefik
+    external: true
+
+secrets:
+  crm_db_admin_url:
+    external: true
